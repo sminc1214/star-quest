@@ -16,6 +16,7 @@ On iPad: open the link in Safari, then tap **Share → Add to Home Screen**. Aft
 - Up to four players on one device, each with their own dog
 - **Family Battle:** two players take turns, each answering questions at their own level
 - **Family Scoreboard:** weekly stars, dog levels, family wins and Dog Park progress
+- **Back up & restore:** copy a code to save progress or move chosen players to another device
 
 Progress is saved in the browser on each device. No accounts, no tracking, no server.
 

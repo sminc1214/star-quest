@@ -89,7 +89,8 @@ function who() {
         ${p.dog ? `<div class="pdog">${dogSVG(p.dog.breed, { level: p.dog.level })}</div><div class="psub">${esc(p.dog.name)} · Lv ${p.dog.level}</div>` : '<div class="psub" style="margin-top:20px">🐶 No dog yet</div>'}
       </button>`).join('')}</div>
     <div class="row"><button class="go battle" onclick="familySetup()">🤝 Family Battle</button></div>
-    ${scoreboard()}`;
+    ${scoreboard()}
+    <div class="row"><button class="small" onclick="backupPage('who()')">💾 Back up &amp; restore</button></div>`;
 }
 function editPlayer(i) {
   const p = store.profiles[i]; tmpAv = p.avatar;
@@ -386,9 +387,96 @@ function grownups() {
     <table><tr><th>Math</th><th>Done</th><th>Right</th><th></th><th>Lvl</th></tr>${TOPICS.math.list.map(row).join('')}
     <tr><th style="padding-top:22px">Reading &amp; Writing</th><th></th><th></th><th></th><th></th></tr>${TOPICS.words.list.map(row).join('')}</table>
     <div class="row">
+      <button class="small" onclick="backupPage('grownups()')">💾 Back up &amp; restore</button>
       <button class="small" onclick="if(confirm('Pick a new dog? Your current dog and its levels will be gone.')){P().dog=null;P().beaten=0;save();chooseDog();}">🐶 Choose a new dog</button>
       <button class="small" onclick="if(confirm('Erase ALL progress for this player (stars, dog, food, scores)?')){const n=P().name,a=P().avatar;store.profiles[store.cur]=newProfile(n,a);save();chooseDog();}">🗑️ Reset this player</button>
     </div></div>`;
+}
+
+// ================= BACK UP & RESTORE =================
+// A backup code is "SQ1.<base64url JSON>.<checksum>". Codes are pasted in from outside, so everything
+// in them is checked and rebuilt field by field before it touches the saved data.
+const UNDO_KEY = KEY + '-undo';
+let backupFrom = 'who()', incoming = null;
+const checksum = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
+function makeCode() {
+  const bytes = new TextEncoder().encode(JSON.stringify({ at: Date.now(), profiles: store.profiles }));
+  const b = btoa(Array.from(bytes, c => String.fromCharCode(c)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `SQ1.${b}.${checksum(b)}`;
+}
+function readCode(text) {
+  const m = /^SQ1\.([\w-]+)\.([a-z0-9]+)$/.exec(text.replace(/\s+/g, ''));
+  if (!m || checksum(m[1]) !== m[2]) return null;
+  try {
+    const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
+    const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+    if (!Array.isArray(d.profiles) || !d.profiles.length) return null;
+    return { at: cleanNum(d.at, 8e15), profiles: store.profiles.map((_, i) => d.profiles[i] ? cleanProfile(d.profiles[i]) : null) };
+  } catch (e) { return null; }
+}
+const cleanNum = (v, max = 1e6, min = 0) => Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : min;
+const cleanInt = (v, max, min) => Math.floor(cleanNum(v, max, min));
+const cleanName = (v, other) => (typeof v === 'string' && v.trim().slice(0, 14)) || other;
+function cleanProfile(o) {
+  const p = newProfile(cleanName(o.name, 'Player'), AVATARS.includes(o.avatar) ? o.avatar : AVATARS[0]);
+  if (p.name === 'Grown-up') p.name = 'Dad';
+  ['stars', 'familyWins', 'familyPlayed'].forEach(k => p[k] = cleanInt(o[k]));
+  p.beaten = cleanInt(o.beaten, RIVALS.length); p.levelOverride = cleanInt(o.levelOverride, 3);
+  Object.keys(p.pantry).forEach(k => p.pantry[k] = cleanInt((o.pantry || {})[k]));
+  ALL.forEach(t => { const s = (o.stats || {})[t.id]; if (s) { const total = cleanInt(s.total); p.stats[t.id] = { right: cleanInt(s.right, total), total }; } });
+  if (o.week && /^\d{4}-\d\d-\d\d$/.test(o.week.id)) p.week = { id: o.week.id, stars: cleanInt(o.week.stars) };
+  const d = o.dog;
+  if (d && Object.keys(BREEDS).includes(d.breed)) {
+    const b = d.bonus || {};
+    p.dog = { breed: d.breed, name: cleanName(d.name, BREEDS[d.breed].name), level: cleanInt(d.level, MAX_LEVEL, 1), xp: cleanInt(d.xp), wins: cleanInt(d.wins),
+      bonus: { energy: cleanNum(b.energy), power: cleanNum(b.power), speed: cleanNum(b.speed) } };
+  }
+  return p;
+}
+const hasProgress = p => !!(p.stars || p.dog || Object.keys(p.stats).length);
+const progressText = p => hasProgress(p) ? `⭐ ${p.stars}${p.dog ? ` · 🐶 ${esc(p.dog.name)} Lv ${p.dog.level}` : ''}` : 'Nothing yet';
+function backupPage(from) {
+  if (from) backupFrom = from;
+  hush(); incoming = null;
+  app.innerHTML = topbar(backupFrom, '💾 Back up & restore') + `<div class="card">
+    <div class="lbl" style="margin-top:0">Back up</div>
+    <p class="btext">This code holds every player's progress on this device. Copy it and keep it somewhere safe, like Notes or a message to yourself. It includes the players' names.</p>
+    <textarea id="bcode" class="code" readonly onclick="this.select()" aria-label="Backup code">${makeCode()}</textarea>
+    <div class="row"><button class="go" onclick="copyCode(this)">📋 Copy code</button>${navigator.share ? '<button class="small" onclick="navigator.share({text:$(\'#bcode\').value}).catch(()=>{})">📤 Share</button>' : ''}</div></div>
+    <div class="card"><div class="lbl" style="margin-top:0">Restore</div>
+    <p class="btext">Paste a backup code here. You can check it before anything changes.</p>
+    <textarea id="rcode" class="code" placeholder="SQ1..." autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Code to restore"></textarea>
+    <div id="rmsg" class="btext" role="alert" style="color:#c0392b;font-weight:700"></div>
+    <div class="row"><button class="go" onclick="checkCode()">Check code</button>${localStorage.getItem(UNDO_KEY) ? '<button class="small" onclick="undoRestore()">↩️ Undo last restore</button>' : ''}</div></div>`;
+}
+async function copyCode(btn) {
+  const t = $('#bcode'); let ok = false;
+  try { await navigator.clipboard.writeText(t.value); ok = true; } catch (e) { t.focus(); t.select(); try { ok = document.execCommand('copy'); } catch (e2) {} }
+  btn.textContent = ok ? '✅ Copied!' : 'Select the code and copy it';
+}
+function checkCode() {
+  const c = readCode($('#rcode').value);
+  if (!c) { $('#rmsg').textContent = "That code doesn't work. Make sure you copied all of it."; return; }
+  incoming = c;
+  app.innerHTML = topbar('backupPage()', 'Check the backup') + `<div class="card">
+    <p class="btext" style="margin-top:0">${c.at ? `Saved on <b>${new Date(c.at).toLocaleString()}</b>. ` : ''}Pick who to restore. Their progress on this device will be <b>replaced</b>. Everyone else stays the same.</p>
+    ${c.profiles.map((p, i) => p ? `<label class="rrow"><input type="checkbox" value="${i}" ${hasProgress(p) ? 'checked' : ''} onchange="restoreReady()"><span><b>${p.avatar} ${esc(p.name)}</b><br>
+      Backup: ${progressText(p)}<br><small>On this device: ${esc(store.profiles[i].name)}, ${progressText(store.profiles[i])}</small></span></label>` : '').join('')}
+    <div class="row"><button class="go" id="rgo" onclick="restore()">Restore</button><button class="small" onclick="backupPage()">Cancel</button></div></div>`;
+  restoreReady();
+}
+const restorePicks = () => [...document.querySelectorAll('.rrow input:checked')].map(x => +x.value);
+function restoreReady() { $('#rgo').disabled = !restorePicks().length; }
+function restore() {
+  const picks = restorePicks(); if (!incoming || !picks.length) return;
+  localStorage.setItem(UNDO_KEY, JSON.stringify(store.profiles));
+  picks.forEach(i => store.profiles[i] = incoming.profiles[i]);
+  incoming = null; save(); who();
+  modal('<div class="center" style="font-size:26px"><b>✅ Progress restored!</b><br><small>To go back, open Back up &amp; restore and tap Undo.</small></div>');
+}
+function undoRestore() {
+  if (!confirm('Go back to the progress from before the last restore? Anything earned since then will be lost.')) return;
+  store.profiles = JSON.parse(localStorage.getItem(UNDO_KEY)); save(); localStorage.removeItem(UNDO_KEY); who();
 }
 
 // ================= FAMILY BATTLE (2 players, 1 iPad, take turns) =================
