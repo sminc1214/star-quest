@@ -10,6 +10,7 @@ const BREEDS = {
   husky:     { name: 'Husky', desc: 'Loves to run', fur: '#ffffff', fur2: '#ffffff', ear: 'pointy', earColor: '#7f8c99', mask: '#7f8c99', eye: '#4aa3df', brows: true, base: [34, 7, 8], grow: [5, 1.4, 1.3], move: 'Howl-a-Lot' },
   poodle:    { name: 'Poodle', desc: 'Fancy and clever', fur: '#5a5a5a', fur2: '#6e6e6e', ear: 'curly', earColor: '#4a4a4a', curly: true, pom: true, base: [32, 6, 8], grow: [4.5, 1.3, 1.4], move: 'Fancy Twirl' },
   beagle:    { name: 'Beagle', desc: 'Super sniffer', fur: '#c7843f', fur2: '#ffffff', ear: 'floppy', earColor: '#7a4b22', blaze: true, base: [34, 7, 6], grow: [5, 1.3, 1.2], move: 'Sniffer Zoom' },
+  jindo:     { name: 'Jindo', desc: 'Korea\'s brave hero · STRONGEST!', fur: '#fbf3e4', fur2: '#ffffff', ear: 'pointy', earColor: '#f1e2c6', cheeks: true, eye: '#5a3b1e', headW: 58, base: [46, 10, 10], grow: [6.5, 1.8, 1.7], move: 'Jindo Lightning Leap' },
   shiba:     { name: 'Shiba Inu', desc: 'Brave little fox', fur: '#e39b4f', fur2: '#fff7ec', ear: 'pointy', earColor: '#e39b4f', cheeks: true, base: [32, 7, 8], grow: [4.5, 1.4, 1.4], move: 'Fox Hop' },
 };
 const DOGNAMES = ['Buddy', 'Lucky', 'Coco', 'Max', 'Bella', 'Mochi', 'Bori', 'Choco', 'Toto', 'Sunny', 'Kongi', 'Dubu', 'Hodu', 'Bingo', 'Ruby'];

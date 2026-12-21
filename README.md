@@ -19,7 +19,7 @@ Progress is saved in the browser on each device. No accounts, no tracking, no se
 ## Files
 - `index.html`: page and styles
 - `questions.js`: all question generators and reading passages
-- `dogs.js`: dog breeds and drawings, food, levels, Dog Park rivals
+- `dogs.js`: dog breeds (including the Korean Jindo, the strongest) and drawings, food, levels, Dog Park rivals
 - `app.js`: players, screens, practice rounds and battles
 - `sw.js`, `manifest.json`: offline support and home-screen install
 
