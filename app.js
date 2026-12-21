@@ -4,9 +4,11 @@ const AVATARS = ['🦸', '🥷', '🧙', '🧑‍🚀', '🧒', '🧑', '🤖', 
 const newProfile = (name, avatar) => ({ name, avatar, stars: 0, stats: {}, dog: null, pantry: { bone: 0, meat: 0, fish: 0, carrot: 0, super: 0 }, beaten: 0, levelOverride: 0 });
 function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.profiles) return s; } catch (e) {}
-  return { profiles: [newProfile('Ben', '🦸'), newProfile('Dohyun', '🥷'), newProfile('Hena', '🧙'), newProfile('Grown-up', '🧑‍🚀')], cur: 0, readAloud: true };
+  return { profiles: [newProfile('Ben', '🦸'), newProfile('Dohyun', '🥷'), newProfile('Hena', '🧙'), newProfile('Dad', '🧑‍🚀')], cur: 0, readAloud: true };
 }
 let store = load();
+// Older saves called the 4th player "Grown-up"
+store.profiles.forEach(p => { if (p.name === 'Grown-up') p.name = 'Dad'; });
 const save = () => localStorage.setItem(KEY, JSON.stringify(store));
 const P = () => store.profiles[store.cur];
 const app = $('#app');
