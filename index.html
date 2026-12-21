@@ -94,6 +94,13 @@
   .modal .card { max-width:520px; width:100%; animation:pop .4s; }
   @keyframes pop { 0%{transform:scale(.4)} 70%{transform:scale(1.06)} 100%{transform:scale(1)} }
   /* battle */
+  .fighter.turn { background:rgba(255,255,255,.6); border-radius:20px; box-shadow:0 0 0 4px #fdcb6e; }
+  .owner { font-size:18px; color:#2d3436; }
+  .turnpill { background:#fdcb6e; font-size:26px; }
+  .player.picked { box-shadow:0 0 0 6px var(--purple), 0 8px 0 rgba(0,0,0,.15); }
+  .pickno { position:absolute; top:10px; left:12px; background:var(--purple); color:#fff; border-radius:999px; width:36px; height:36px; line-height:36px; font-size:22px; font-weight:700; }
+  .card .players .player { background:#f8f9fa; }
+  .scoreboard { margin-top:22px; } .scoreboard td, .scoreboard th { text-align:center; } .scoreboard td:first-child, .scoreboard th:first-child { text-align:left; }
   .rivals { display:grid; gap:10px; }
   .rival { display:flex; align-items:center; gap:14px; background:#f1f2f6; border-radius:20px; padding:8px 18px 8px 8px; text-align:left; font-size:22px; box-shadow:0 5px 0 rgba(0,0,0,.12); }
   .rival .dogpic { width:76px; height:76px; } .rival > div:nth-child(2) { flex:1; }
@@ -179,8 +186,8 @@
 </head>
 <body>
 <div id="app"></div>
-<script src="questions.js?v=4"></script>
-<script src="dogs.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="questions.js?v=5"></script>
+<script src="dogs.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

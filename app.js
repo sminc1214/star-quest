@@ -1,7 +1,7 @@
 // ================= SAVED DATA (on this device) =================
 const KEY = 'starquest2';
 const AVATARS = ['🦸', '🥷', '🧙', '🧑‍🚀', '🧒', '🧑', '🤖', '👻', '🐯', '🦊', '🐼', '🐸', '🦄', '🐲', '⚽', '🎮', '🌸', '🚀'];
-const newProfile = (name, avatar) => ({ name, avatar, stars: 0, stats: {}, dog: null, pantry: { bone: 0, meat: 0, fish: 0, carrot: 0, super: 0 }, beaten: 0, levelOverride: 0 });
+const newProfile = (name, avatar) => ({ name, avatar, stars: 0, stats: {}, dog: null, pantry: { bone: 0, meat: 0, fish: 0, carrot: 0, super: 0 }, beaten: 0, levelOverride: 0, week: null, familyWins: 0, familyPlayed: 0 });
 function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.profiles) return s; } catch (e) {}
   return { profiles: [newProfile('Ben', '🦸'), newProfile('Dohyun', '🥷'), newProfile('Hena', '🧙'), newProfile('Dad', '🧑‍🚀')], cur: 0, readAloud: true };
@@ -19,6 +19,10 @@ function level(id) {
   if (s.right / s.total < 0.6 && L > 1) L--;
   return L;
 }
+// Stars earned this week (weeks start on Monday) for the family scoreboard
+function weekKey() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.toISOString().slice(0, 10); }
+function weekStars(p) { return p.week && p.week.id === weekKey() ? p.week.stars : 0; }
+function addStar(p) { p.stars++; const k = weekKey(); if (!p.week || p.week.id !== k) p.week = { id: k, stars: 0 }; p.week.stars++; }
 function record(id, ok) { const s = P().stats[id] || (P().stats[id] = { right: 0, total: 0 }); s.total++; if (ok) s.right++; save(); }
 const PRAISE = ['Great job!', 'Awesome!', 'You got it!', 'Super!', 'Way to go!', 'Fantastic!', 'Nice work!', 'You are a star!'];
 
@@ -83,7 +87,9 @@ function who() {
         <span class="edit" onclick="event.stopPropagation();editPlayer(${i})">✏️</span>
         <div class="pav">${p.avatar}</div><div class="pname">${esc(p.name)}</div>
         ${p.dog ? `<div class="pdog">${dogSVG(p.dog.breed, { level: p.dog.level })}</div><div class="psub">${esc(p.dog.name)} · Lv ${p.dog.level}</div>` : '<div class="psub" style="margin-top:20px">🐶 No dog yet</div>'}
-      </button>`).join('')}</div>`;
+      </button>`).join('')}</div>
+    <div class="row"><button class="go battle" onclick="familySetup()">🤝 Family Battle</button></div>
+    ${scoreboard()}`;
 }
 function editPlayer(i) {
   const p = store.profiles[i]; tmpAv = p.avatar;
@@ -142,6 +148,7 @@ function home() {
     </div>
     <div class="row">
       <button class="small" onclick="start('all','mix')">🎲 Mix of Everything</button>
+      <button class="small" onclick="familySetup()">🤝 Family Battle</button>
       <button class="small" onclick="grownups()">📊 Grown-ups</button>
       <button class="small" onclick="store.readAloud=!store.readAloud;save();home()">🔊 Read to me: ${store.readAloud ? 'ON' : 'OFF'}</button>
     </div>`;
@@ -193,20 +200,22 @@ function answerArea(q) {
   return `<div class="line" id="line"></div><div class="pool" id="pool"></div><div class="row"><button class="small" onclick="game.order=[];drawOrder()">↩️ Start over</button><button class="go" onclick="checkOrder()">Check ✓</button></div>`;
 }
 function renderQ() {
-  const q = game.q, t = game.t, battle = game.mode === 'battle';
+  const q = game.q, t = game.t, battle = game.mode === 'battle' || game.mode === 'family';
   const head = battle
-    ? `<div class="top"><button class="icon" onclick="leave()">🏃</button><div class="pill" style="flex:1;text-align:center">⚔️ ${esc(game.me.name)} vs ${esc(game.opp.name)}</div></div><div id="arena" class="arena"></div>`
+    ? `<div class="top"><button class="icon" onclick="leave()">🏃</button>${game.mode === 'family' ? `<div class="pill turnpill" style="flex:1;text-align:center">${game.f[game.turn].avatar} ${esc(game.f[game.turn].owner)}'s turn!</div>` : `<div class="pill" style="flex:1;text-align:center">⚔️ ${esc(game.me.name)} vs ${esc(game.opp.name)}</div>`}</div><div id="arena" class="arena"></div>`
     : `<div class="top"><button class="icon" onclick="leave()">🏠</button><div class="bar"><div style="width:${game.i / game.n * 100}%"></div></div><div class="pill">${game.i + 1}/${game.n} · ⭐ ${game.score}</div></div>`;
   app.innerHTML = `${head}<div class="card" id="card"><div class="tag">${t.icon} ${t.name} · Level ${level(t.id)}</div>${q.pre || ''}
     <div class="qrow"><button class="icon speak" onclick="sayQ()">🔊</button><div class="qtext">${q.text}</div></div>${q.visual || ''}${answerArea(q)}<div id="fb" class="fb"></div></div>`;
   if (battle) drawArena();
   if (q.type === 'order') drawOrder();
   if (q.type === 'text') setTimeout(() => { const el = $('#txt'); el && el.focus(); }, 50);
-  if (store.readAloud || q.alwaysSay) sayQ();
+  const turnSay = game.mode === 'family' ? `${game.f[game.turn].owner}'s turn! ` : '';
+  if (store.readAloud || q.alwaysSay) speak(turnSay + (q.say || strip(q.text))); else if (turnSay) speak(turnSay);
 }
 function sayQ() { if (game && game.q) speak(game.q.say || strip(game.q.text)); }
 function leave() {
   if (game && game.mode === 'battle') { if (confirm('Leave the battle?')) dogPark(); return; }
+  if (game && game.mode === 'family') { if (confirm('Stop the Family Battle?')) { store.cur = game.home; save(); who(); } return; }
   if (game && game.i > 0 && !confirm('Stop and go home? You keep the food you earned.')) return;
   home();
 }
@@ -244,12 +253,13 @@ function revealAnswer(q) {
 }
 function check(val, el) {
   if (game.mode === 'battle') return battleAnswer(val, el);
+  if (game.mode === 'family') return familyAnswer(val, el);
   const q = game.q, ok = isRight(q, val);
   if (game.tries === 0) record(game.t.id, ok);
   if (ok) {
     game.locked = true; if (el) el.classList.add('right');
     let extra = '👍';
-    if (game.tries === 0) { game.score++; P().stars++; const f = rollFood(); P().pantry[f]++; game.foods.push(f); extra = `⭐ +${FOODS[f].e}`; save(); }
+    if (game.tries === 0) { game.score++; addStar(P()); const f = rollFood(); P().pantry[f]++; game.foods.push(f); extra = `⭐ +${FOODS[f].e}`; save(); }
     const p = pick(PRAISE); fb(`${p} ${extra}`, 'good'); sound('good'); speak(p); confetti();
     const qNow = q; setTimeout(() => { if (game && game.mode === 'practice' && game.q === qNow) { game.i++; nextQ(); } }, 1700);
     return;
@@ -307,7 +317,7 @@ function nextBattleQ() {
   renderQ();
 }
 function drawArena(anim = {}) {
-  const side = (d, who) => `<div class="fighter ${anim[who] || ''}"><div class="fname">${esc(d.name)} <small>Lv ${d.level}</small></div>
+  const side = (d, who) => `<div class="fighter ${anim[who] || ''} ${game.mode === 'family' && (who === 'me') === (game.turn === 0) ? 'turn' : ''}">${d.owner ? `<div class="owner">${d.avatar} ${esc(d.owner)}</div>` : ''}<div class="fname">${esc(d.name)} <small>Lv ${d.level}</small></div>
     <div class="dogpic">${dogSVG(d.breed, { level: d.level, happy: anim[who] === (who === 'me' ? 'lunge-r' : 'lunge-l'), sleep: d.hp <= 0 })}</div>
     <div class="hp"><div style="width:${Math.max(0, d.hp) / d.max * 100}%;background:${d.hp / d.max > 0.5 ? '#00b894' : d.hp / d.max > 0.25 ? '#fdcb6e' : '#e17055'}"></div></div>
     <div class="hptxt">⚡ ${Math.max(0, Math.round(d.hp))} / ${d.max}</div>${anim[who + 'Float'] ? `<div class="float">${anim[who + 'Float']}</div>` : ''}</div>`;
@@ -318,7 +328,7 @@ function battleAnswer(val, el) {
   record(game.t.id, ok); game.locked = true; game.turns++;
   if (ok) {
     if (el) el.classList.add('right');
-    game.streak++; P().stars++; save();
+    game.streak++; addStar(P()); save();
     const sup = game.streak % 3 === 0, move = sup ? BREEDS[me.breed].move : pick(MOVES);
     const dmg = Math.max(1, Math.round(me.power * (0.85 + Math.random() * 0.3) * (sup ? 1.6 : 1)));
     opp.hp -= dmg;
@@ -379,6 +389,95 @@ function grownups() {
       <button class="small" onclick="if(confirm('Pick a new dog? Your current dog and its levels will be gone.')){P().dog=null;P().beaten=0;save();chooseDog();}">🐶 Choose a new dog</button>
       <button class="small" onclick="if(confirm('Erase ALL progress for this player (stars, dog, food, scores)?')){const n=P().name,a=P().avatar;store.profiles[store.cur]=newProfile(n,a);save();chooseDog();}">🗑️ Reset this player</button>
     </div></div>`;
+}
+
+// ================= FAMILY BATTLE (2 players, 1 iPad, take turns) =================
+const FAM_HP = 50;
+let famSel = [];
+function familySetup() {
+  game = null; hush();
+  const ready = store.profiles.map((p, i) => ({ p, i })).filter(x => x.p.dog);
+  famSel = famSel.filter(i => store.profiles[i] && store.profiles[i].dog);
+  if (ready.length < 2) {
+    app.innerHTML = topbar('who()', '🤝 Family Battle') + `<div class="card center"><p style="font-size:24px">At least two players need a dog first!<br>Each player can pick a dog from the "Who's playing?" screen.</p><div class="row"><button class="go" onclick="who()">OK</button></div></div>`;
+    return;
+  }
+  app.innerHTML = topbar('who()', '🤝 Family Battle') + `<div class="card">
+    <p style="font-size:21px;margin-top:0">Pick <b>two players</b>. You take turns answering, and everyone gets questions at their own level. A right answer means your dog makes a move. A wrong answer just passes the turn. The first dog to run out of ⚡ takes a nap!</p>
+    <div class="players">${ready.map(({ p, i }) => { const k = famSel.indexOf(i);
+      return `<button class="player ${k >= 0 ? 'picked' : ''}" onclick="famPick(${i})">${k >= 0 ? `<span class="pickno">${k + 1}</span>` : ''}
+        <div class="pav">${p.avatar}</div><div class="pname">${esc(p.name)}</div><div class="pdog">${dogSVG(p.dog.breed, { level: p.dog.level })}</div><div class="psub">${esc(p.dog.name)} · Lv ${p.dog.level}</div></button>`; }).join('')}</div>
+    <div class="row"><button class="go battle" ${famSel.length === 2 ? '' : 'disabled style="opacity:.4"'} onclick="startFamily()">⚔️ Start Family Battle!</button></div></div>`;
+}
+function famPick(i) { const k = famSel.indexOf(i); if (k >= 0) famSel.splice(k, 1); else if (famSel.length < 2) famSel.push(i); familySetup(); }
+function startFamily() {
+  if (famSel.length !== 2) return;
+  const mk = i => { const p = store.profiles[i], d = p.dog, st = dogStats(d);
+    return { pi: i, name: d.name, owner: p.name, avatar: p.avatar, breed: d.breed, level: d.level, max: FAM_HP, hp: FAM_HP, power: st.power, streak: 0 }; };
+  const f = [mk(famSel[0]), mk(famSel[1])];
+  game = { mode: 'family', home: store.cur, f, me: f[0], opp: f[1], turn: rand(0, 1), streak: 0 };
+  nextFamilyQ();
+}
+function nextFamilyQ() {
+  store.cur = game.f[game.turn].pi;   // questions, levels and rewards use whoever's turn it is
+  const t = pick(BATTLE_TOPICS);
+  Object.assign(game, { t, q: t.gen(level(t.id)), tries: 0, input: '', order: [], locked: false, streak: game.f[game.turn].streak });
+  renderQ();
+}
+function famNext() { if (!game || game.mode !== 'family' || !game.locked) return; game.turn = 1 - game.turn; nextFamilyQ(); }
+const famDmg = (f, sup) => Math.max(3, Math.round((7 + f.power * 0.15) * (0.85 + Math.random() * 0.3) * (sup ? 1.6 : 1)));
+function familyAnswer(val, el) {
+  const q = game.q, ok = isRight(q, val), A = game.f[game.turn], B = game.f[1 - game.turn], p = P();
+  const aKey = game.turn === 0 ? 'me' : 'opp', bKey = game.turn === 0 ? 'opp' : 'me';
+  record(game.t.id, ok); game.locked = true;
+  if (ok) {
+    if (el) el.classList.add('right');
+    A.streak++; game.streak = A.streak; addStar(p); const fd = rollFood(); p.pantry[fd]++; save();
+    const sup = A.streak % 3 === 0, move = sup ? BREEDS[A.breed].move : pick(MOVES), dmg = famDmg(A, sup);
+    B.hp -= dmg;
+    fb(`${sup ? '💥 SUPER MOVE! ' : '✅ '}${esc(A.name)} used <b>${move}</b>! <span style="font-weight:400">+${FOODS[fd].e} for ${esc(A.owner)}</span>`, 'good');
+    sound(sup ? 'up' : 'good'); speak(`${pick(PRAISE)} ${A.name} used ${move}!`); if (sup) confetti(['💥', '⭐', '🐾']);
+    drawArena({ [aKey]: aKey === 'me' ? 'lunge-r' : 'lunge-l', [bKey]: 'hit', [bKey + 'Float']: `−${dmg} ⚡` });
+    const qNow = q;
+    setTimeout(() => { if (game && game.mode === 'family' && game.q === qNow) { if (B.hp <= 0) familyEnd(game.turn); else famNext(); } }, 1800);
+    return;
+  }
+  A.streak = 0; game.streak = 0; if (el) el.classList.add('wrong'); sound('bad');
+  const shown = revealAnswer(q);
+  fb(`The answer is <b>${shown}</b>.${q.explain ? '<br><small>' + q.explain + '</small>' : ''}<br>Now it's ${B.avatar} ${esc(B.owner)}'s turn!<br><button class="go" onclick="famNext()">Next ➡️</button>`, 'bad');
+  speak(`The answer is ${q.sayAnswer || shown}.`);
+}
+function familyEnd(wi) {
+  if (!game || game.mode !== 'family') return;
+  const W = game.f[wi], L = game.f[1 - wi], pw = store.profiles[W.pi], pl = store.profiles[L.pi];
+  const ups = [[pw.dog, pw.dog.level], [pl.dog, pl.dog.level]];
+  pw.familyWins = (pw.familyWins || 0) + 1;
+  pw.familyPlayed = (pw.familyPlayed || 0) + 1; pl.familyPlayed = (pl.familyPlayed || 0) + 1;
+  addXP(pw.dog, 30); addXP(pl.dog, 15);
+  store.cur = game.home; save(); game = null;
+  app.innerHTML = `<div class="card result" style="margin-top:20px"><h2>🏆 ${W.avatar} ${esc(W.owner)} wins!</h2>
+    <div class="arena" style="margin:0 auto 10px;max-width:520px">
+      <div class="fighter"><div class="owner">${W.avatar} ${esc(W.owner)}</div><div class="dogpic">${dogSVG(W.breed, { level: pw.dog.level, happy: true })}</div><div class="fname">${esc(W.name)}</div></div>
+      <div class="vs">🎉</div>
+      <div class="fighter"><div class="owner">${L.avatar} ${esc(L.owner)}</div><div class="dogpic">${dogSVG(L.breed, { level: pl.dog.level, sleep: true })}</div><div class="fname">${esc(L.name)}</div></div></div>
+    <div style="font-size:24px">${esc(L.name)} is taking a happy nap. Great game, everyone!</div>
+    <div style="font-size:22px;margin-top:10px">${esc(W.name)} +30 XP · ${esc(L.name)} +15 XP</div>
+    <div class="row"><button class="go battle" onclick="startFamily()">🔁 Rematch</button><button class="go" onclick="familySetup()">🤝 New match</button><button class="small" onclick="who()">🏠 Players</button></div></div>`;
+  sound('up'); confetti(['🏆', '⭐', '🐾', '🎉']); speak(`${W.owner} and ${W.name} win! Great game, everyone!`);
+  setTimeout(() => ups.forEach(([d, from]) => levelUpPopup(d, { from, to: d.level })), 900);
+}
+
+// ================= FAMILY SCOREBOARD =================
+function scoreboard() {
+  const ps = store.profiles.map(p => ({ p, w: weekStars(p) }));
+  if (!ps.some(x => x.p.stars || x.p.dog)) return '';
+  const top = Math.max(...ps.map(x => x.w));
+  const rows = [...ps].sort((a, b) => b.w - a.w || b.p.stars - a.p.stars).map(({ p, w }) => `<tr>
+    <td>${w && w === top ? '👑 ' : ''}${p.avatar} ${esc(p.name)}</td><td><b>${w}</b></td><td>${p.stars}</td>
+    <td>${p.dog ? `Lv ${p.dog.level}` : '–'}</td><td>${p.familyWins || 0}</td><td>${p.beaten || 0} / ${RIVALS.length}</td></tr>`).join('');
+  return `<div class="card scoreboard"><div class="gtitle" style="font-size:26px">🏆 Family Scoreboard</div>
+    <table><tr><th>Player</th><th>⭐ This week</th><th>⭐ All time</th><th>🐶 Dog</th><th>🤝 Family wins</th><th>🏞️ Dog Park</th></tr>${rows}</table>
+    <div class="gkey" style="text-align:center">The weekly stars start over every Monday.</div></div>`;
 }
 
 document.addEventListener('keydown', e => {

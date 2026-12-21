@@ -13,6 +13,9 @@ On iPad: open the link in Safari, then tap **Share → Add to Home Screen**. Aft
 - **Reading & Writing:** short stories and fact passages with questions, word meanings, sight words, vowels, rhymes, spelling, sentence building, capitals & punctuation, nouns & verbs, opposites
 - Three difficulty levels per topic that adjust automatically (or can be fixed on the Grown-ups page)
 - Read-aloud for every question
+- Up to four players on one device, each with their own dog
+- **Family Battle:** two players take turns, each answering questions at their own level
+- **Family Scoreboard:** weekly stars, dog levels, family wins and Dog Park progress
 
 Progress is saved in the browser on each device. No accounts, no tracking, no server.
 
